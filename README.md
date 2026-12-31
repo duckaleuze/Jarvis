@@ -4,6 +4,16 @@ A small, accurate task manager for Linux that works like the one in Windows 10,
 with a modern look. Written in Rust. The interface uses egui and is drawn by the CPU, so
 no graphics driver is loaded into the program; that is what keeps its memory low.
 
+![Processes page](docs/processes.png)
+
+| Performance | Settings |
+| --- | --- |
+| ![Performance page](docs/performance.png) | ![Settings](docs/settings.png) |
+
+Four of the 22 themes:
+
+![Catppuccin Mocha, Gruvbox Dark, Rosé Pine Dawn and Tokyo Night](docs/themes.png)
+
 ## Download
 
 Get the AppImage from the [latest release](https://github.com/duckaleuze/Jarvis/releases/latest),
