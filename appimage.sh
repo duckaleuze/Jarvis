@@ -1,5 +1,7 @@
 #!/bin/sh
-# Build dist/Jarvis-VERSION-x86_64.AppImage and its SHA-256 file.
+# Build dist/Jarvis-VERSION-ARCH.AppImage and its SHA-256 file. ARCH is this
+# computer's, or set ARCH=aarch64 to build for 64-bit ARM elsewhere; that needs
+# a cross compiler, set up through the usual CARGO_TARGET_... variables.
 # Needs what building needs, plus a C compiler and appimagetool (set
 # APPIMAGETOOL to its path, and RUNTIME to a runtime file to work offline).
 # The result runs on systems with the same or a newer glibc than this one, so
@@ -8,11 +10,13 @@ set -eu
 cd "$(dirname "$0")"
 
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
-out="Jarvis-$version-x86_64.AppImage"
-target=${CARGO_TARGET_DIR:-target}
+arch=${ARCH:-$(uname -m)}
+triple="$arch-unknown-linux-gnu"
+out="Jarvis-$version-$arch.AppImage"
+target=${CARGO_TARGET_DIR:-target}/$triple
 dir="$target/AppDir"
 
-cargo build --release --locked --features static-dbus
+cargo build --release --locked --features static-dbus --target "$triple"
 
 rm -rf "$dir"
 install -Dm755 "$target/release/jarvis" "$dir/usr/bin/jarvis"
@@ -25,7 +29,7 @@ ln -s jarvis.svg "$dir/.DirIcon"
 ln -s usr/bin/jarvis "$dir/AppRun"
 
 # Licences of the libraries built in.
-cargo tree --locked --features static-dbus -e normal --prefix none --format '{p}' | sort -u |
+cargo tree --locked --features static-dbus --target "$triple" -e normal --prefix none --format '{p}' | sort -u |
 while read -r name ver _; do
     ver=${ver#v}
     for f in "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/"$name-$ver"/LICEN[SC]E* \
@@ -38,7 +42,7 @@ while read -r name ver _; do
 done
 
 mkdir -p dist
-ARCH=x86_64 "${APPIMAGETOOL:-appimagetool}" --no-appstream ${RUNTIME:+--runtime-file "$RUNTIME"} "$dir" "dist/$out"
+ARCH="$arch" "${APPIMAGETOOL:-appimagetool}" --no-appstream ${RUNTIME:+--runtime-file "$RUNTIME"} "$dir" "dist/$out"
 cd dist
 sha256sum "$out" > "$out.sha256"
 cat "$out.sha256"

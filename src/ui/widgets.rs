@@ -217,8 +217,11 @@ pub fn scroll_bar(ui: &Ui, th: &Theme, id: Id, r: Rect, vertical: bool, total: f
         let at = if vertical { at.y - r.min.y } else { at.x - r.min.x };
         let top = *pos / max * (len - size);
         // Remember where the handle was grabbed; elsewhere it jumps there.
+        // Asked first: egui has one lock, and `data_mut` holds it. Asking inside
+        // would wait for ourselves forever.
+        let pressed = resp.contains_pointer() && ui.input(|i| i.pointer.any_pressed());
         let grab = ui.data_mut(|d| {
-            if resp.contains_pointer() && ui.input(|i| i.pointer.any_pressed()) {
+            if pressed {
                 let g = if at >= top && at < top + size { at - top } else { size / 2.0 };
                 d.insert_temp(id, g);
             }
@@ -238,4 +241,41 @@ pub fn scroll_bar(ui: &Ui, th: &Theme, id: Id, r: Rect, vertical: bool, total: f
 
 pub fn key(ui: &Ui, k: Key) -> bool {
     ui.input_mut(|i| i.consume_key(Modifiers::NONE, k))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Event, PointerButton, RawInput};
+
+    /// Dragging a scroll bar moves the list, and does not lock up.
+    #[test]
+    fn scroll_bar_drags() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let ctx = egui::Context::default();
+            let mut pos = 0.0;
+            let mut frame = |events: Vec<Event>| {
+                let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(100.0, 100.0));
+                let input = RawInput { screen_rect: Some(screen), events, ..Default::default() };
+                let _ = ctx.run_ui(input, |ui| {
+                    let r = Rect::from_min_size(pos2(80.0, 0.0), vec2(BAR, 100.0));
+                    scroll_bar(ui, &Theme::default(), Id::unique("bar"), r, true, 1000.0, 100.0, &mut pos);
+                });
+            };
+            let button = |y: f32, pressed| Event::PointerButton {
+                pos: pos2(85.0, y),
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            frame(vec![Event::PointerMoved(pos2(85.0, 5.0))]);
+            frame(vec![button(5.0, true)]);
+            frame(vec![Event::PointerMoved(pos2(85.0, 60.0))]);
+            frame(vec![button(60.0, false)]);
+            let _ = tx.send(pos);
+        });
+        let pos = rx.recv_timeout(std::time::Duration::from_secs(10)).expect("the scroll bar locked up");
+        assert!(pos > 300.0, "{pos}");
+    }
 }

@@ -97,6 +97,8 @@ pub struct Shared {
     pub helper: Mutex<Option<Helper>>,
     pub helper_state: AtomicU8,
     pub helper_error: Mutex<String>,
+    /// The helper can count network traffic.
+    pub helper_net: AtomicBool,
     /// Milliseconds between samples, 0 = paused.
     pub interval: AtomicU32,
     /// The visible page needs per process details.
@@ -112,6 +114,7 @@ pub static SHARED: std::sync::LazyLock<Shared> = std::sync::LazyLock::new(|| Sha
     helper: Mutex::new(None),
     helper_state: AtomicU8::new(0),
     helper_error: Mutex::new(String::new()),
+    helper_net: AtomicBool::new(false),
     interval: AtomicU32::new(1000),
     detail: AtomicBool::new(true),
     kick: Mutex::new(false),
@@ -161,6 +164,7 @@ impl Helper {
             let r = Self::start();
             match r {
                 Ok(h) => {
+                    SHARED.helper_net.store(h.net, Relaxed);
                     *SHARED.helper.lock().unwrap() = Some(h);
                     SHARED.helper_state.store(HELPER_ON, Relaxed);
                 }

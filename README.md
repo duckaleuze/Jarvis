@@ -6,11 +6,23 @@ no graphics driver is loaded into the program; that is what keeps its memory low
 
 ## Download
 
-Get `Jarvis-*-x86_64.AppImage` from the [latest release](https://github.com/duckaleuze/Jarvis/releases/latest),
-make it executable and run it. It needs a 64-bit distribution from 2022 or later
-(glibc 2.35). To check the download, put the `.sha256` file next to it and run:
+Get the AppImage from the [latest release](https://github.com/duckaleuze/Jarvis/releases/latest),
+make it executable and run it:
 
-    sha256sum -c Jarvis-*-x86_64.AppImage.sha256
+- `Jarvis-*-x86_64.AppImage` for normal PCs (Intel and AMD)
+- `Jarvis-*-aarch64.AppImage` for 64-bit ARM, such as a Raspberry Pi 4 or 5 with a
+  64-bit system (**needs testing**, see below)
+
+It needs a distribution from 2022 or later (glibc 2.35). To check a download, put its
+`.sha256` file next to it and run `sha256sum -c` on that file.
+
+### ARM users: please help test
+
+The ARM version has only been tried in an emulator, never on a real ARM device. If you
+run it, please [open an issue](https://github.com/duckaleuze/Jarvis/issues) and say whether it
+works, even if everything is fine. Useful to include: your device, your distribution
+and desktop, whether the window opens, and which readings are missing or wrong. The
+processor name, temperatures and GPU usage are the most likely to be missing.
 
 ## Build
 

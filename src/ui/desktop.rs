@@ -208,6 +208,9 @@ pub fn service_action(unit: String, user: bool, verb: &'static str) {
 
 /// Ask the desktop's own file chooser for a program.
 pub fn pick_file() {
+    if cfg!(feature = "shots") {
+        return eprintln!("not done: file chooser");
+    }
     thread(|| match portal_file() {
         Ok(Some(f)) => post(Msg::Picked(f)),
         Ok(None) => {}

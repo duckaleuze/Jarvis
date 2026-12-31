@@ -866,7 +866,8 @@ impl App {
     }
 
     fn columns_menu(&mut self, ui: &mut Ui, th: &theme::Theme, t: usize) {
-        let net = SHARED.helper.lock().unwrap().as_ref().is_some_and(|h| h.net);
+        // Not through the helper itself, which may be busy reading.
+        let net = helper_state() == HELPER_ON && SHARED.helper_net.load(std::sync::atomic::Ordering::Relaxed);
         for (k, &c) in self.core.view.avail(t).iter().enumerate() {
             let mut s = def(c).title.to_string();
             if matches!(c, Col::Net | Col::HNet) && !net {

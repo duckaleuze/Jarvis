@@ -218,7 +218,8 @@ impl Table {
         th.fill(&p, view, th.bg);
         let isz = if t == COMPACT { (rh - 4.0).min(24.0) } else { 16.0 };
         let top = (self.y / rh) as usize;
-        let last = n.min(top + (page / rh) as usize + 2);
+        // Counted again: a click above may just have closed a group.
+        let last = core.view.rows(t).len().min(top + (page / rh) as usize + 2);
         let body = p.with_clip_rect(view.with_min_y(view.min.y + head));
         let mut tip = String::new();
         for i in top..last {
