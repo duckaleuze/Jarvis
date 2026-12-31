@@ -1,0 +1,69 @@
+# Jarvis
+
+A small, accurate task manager for Linux that works like the one in Windows 10,
+with a modern look. Written in Rust. The interface uses egui and is drawn by the CPU, so
+no graphics driver is loaded into the program; that is what keeps its memory low.
+
+## Download
+
+Get `Jarvis-*-x86_64.AppImage` from the [latest release](https://github.com/duckaleuze/Jarvis/releases/latest),
+make it executable and run it. It needs a 64-bit distribution from 2022 or later
+(glibc 2.35). To check the download, put the `.sha256` file next to it and run:
+
+    sha256sum -c Jarvis-*-x86_64.AppImage.sha256
+
+## Build
+
+    ./install.sh             build and install to /usr/local (asks for sudo)
+    ./install.sh --remove    uninstall
+    cargo run --release      try it without installing
+    ./appimage.sh            make an AppImage (needs appimagetool)
+
+Building needs Rust 1.95+, pkg-config and the D-Bus library (`dbus`, or
+`libdbus-1-dev` on Debian and Ubuntu). Running it needs D-Bus and fontconfig, which
+every desktop has. Works on Wayland and X11.
+
+## Where the numbers come from
+
+| Reading | Source | Why |
+|---|---|---|
+| Process memory | `smaps_rollup` (PSS) | The kernel walks the page tables. Shared memory is divided between the processes using it, so totals add up. Private (USS) and resident (RSS) can be chosen instead. |
+| Memory in use | total − available | Same as `free`. Can be switched to htop's formula. |
+| Process CPU | the scheduler's per process clock | Nanoseconds rather than the 10 ms steps of `/proc/PID/stat`. |
+| Total CPU | idle time | Tracked precisely; busy time is only sampled and misses short bursts. |
+| Process disk use | `/proc/PID/io` | Real storage traffic. Totals inherited from finished children are taken out, otherwise a finished copy shows up again in its parent. |
+| Process GPU use | DRM `fdinfo` | Per engine busy time from the driver. |
+| App network use | eBPF counter per cgroup | Counts every TCP and UDP packet. Needs administrator readings. |
+
+A value starting with `~` is an estimate: Linux does not let normal users read
+the exact memory of other users' processes. **⋯ > Administrator readings**
+starts a small helper through polkit that can. It ends with the program.
+
+`jarvis --dump` prints one reading as text, and `tests/accuracy.py` compares
+the program against workloads whose true usage is known.
+
+## Customizing
+
+Right-click column titles to choose columns, drag them to reorder, drag their
+edges to resize, double-click an edge to fit. **Settings** has themes,
+colors, fonts, row height, units, pages and their order, graph style and more.
+The CPU and GPU graphs are red for AMD, green for NVIDIA and blue for Intel unless
+you pick a color. Right-click graphs for per-core view and kernel times. Double-click a graph for a
+graph-only window. Settings are in `~/.config/jarvis/jarvis.conf`.
+
+The Processes page has two views: **Apps** puts all processes of a program in one
+row, **All processes** lists every process on its own.
+
+Keys: Ctrl+F search, Ctrl+G switch between apps and all processes, Del end task,
+Ctrl+N run new task, Ctrl+, settings, F10 menu, F5 refresh, Ctrl+Tab next page.
+
+## Limits
+
+- NVIDIA's proprietary driver and Intel's `xe` driver have no GPU usage readings yet.
+- Exact detection of which programs have windows needs KDE Plasma. Elsewhere,
+  apps are recognised by how they were started.
+- The network column shows an app's total, not each of its processes.
+
+## License
+
+[GPL-3.0-or-later](LICENSE). This program comes with no warranty.

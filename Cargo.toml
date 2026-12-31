@@ -1,0 +1,55 @@
+[package]
+name = "jarvis"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+description = "Jarvis, an accurate and lightweight task manager for Linux"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/duckaleuze/Jarvis"
+default-run = "jarvis"
+
+[lib]
+name = "jarvis_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "jarvis"
+path = "src/main.rs"
+
+[[bin]]
+name = "jarvis-helper"
+path = "src/bin/helper.rs"
+
+[features]
+# Scripted offscreen screenshots, used only for testing the interface.
+shots = []
+# Build the D-Bus library in instead of using the system's, for the AppImage.
+static-dbus = ["dbus/vendored"]
+
+[dependencies]
+libc = "0.2"
+# The interface. Everything is drawn by the CPU into shared memory.
+egui = { version = "0.38.1", default-features = false }
+egui-winit = { version = "0.38.1", default-features = false, features = ["wayland", "x11"] }
+softbuffer = { version = "0.4.8", default-features = false, features = ["wayland", "x11"] }
+smithay-clipboard = "0.7.3"
+arboard = { version = "3", default-features = false }
+# Only to give the window its icon; winit already uses these.
+wayland-client = "0.31"
+wayland-backend = { version = "0.3", features = ["client_system"] }
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+dbus = "0.9.12"
+# Icon themes are SVG and PNG files.
+resvg = { version = "0.51", default-features = false, features = ["svgz"] }
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "png-format"] }
+
+[profile.release]
+opt-level = 2
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Small code is loaded code: only our own crate is built for speed.
+[profile.release.package."*"]
+opt-level = "s"

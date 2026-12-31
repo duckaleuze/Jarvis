@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <action id="org.jarvis.helper">
+    <description>Read exact figures of system processes</description>
+    <description xml:lang="es">Leer los datos exactos de los procesos del sistema</description>
+    <message>Jarvis needs administrator rights to read or control system processes</message>
+    <message xml:lang="es">Jarvis necesita permisos para leer o controlar procesos del sistema</message>
+    <icon_name>jarvis</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/jarvis/jarvis-helper</annotate>
+  </action>
+</policyconfig>

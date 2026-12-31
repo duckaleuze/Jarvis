@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Jarvis
+GenericName=Task Manager
+GenericName[es]=Administrador de tareas
+Comment=See and control running programs
+Comment[es]=Ver y controlar los programas en ejecución
+Exec=jarvis
+Icon=jarvis
+Categories=System;Monitor;
+Keywords=task manager;process;cpu;memory;ram;kill;monitor;performance;
+StartupNotify=true
