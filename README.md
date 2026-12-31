@@ -16,10 +16,15 @@ make it executable and run it:
 It needs a distribution from 2022 or later (glibc 2.35). To check a download, put its
 `.sha256` file next to it and run `sha256sum -c` on that file.
 
+Since 0.2.2, GitHub builds and signs the releases from the code here
+([how](.github/workflows/release.yml)). To check that with the GitHub CLI:
+
+    gh attestation verify Jarvis-*.AppImage --repo duckaleuze/Jarvis
+
 ### ARM users: please help test
 
-The ARM version has only been tried in an emulator, never on a real ARM device. If you
-run it, please [open an issue](https://github.com/duckaleuze/Jarvis/issues) and say whether it
+The ARM version passes automatic tests on an ARM server, but nobody has opened its
+window on a real ARM device yet. If you run it, please [open an issue](https://github.com/duckaleuze/Jarvis/issues) and say whether it
 works, even if everything is fine. Useful to include: your device, your distribution
 and desktop, whether the window opens, and which readings are missing or wrong. The
 processor name, temperatures and GPU usage are the most likely to be missing.
