@@ -45,7 +45,9 @@ the program against workloads whose true usage is known.
 ## Customizing
 
 Right-click column titles to choose columns, drag them to reorder, drag their
-edges to resize, double-click an edge to fit. **Settings** has themes,
+edges to resize, double-click an edge to fit. **Settings** has themes (Catppuccin,
+Tokyo Night, Dracula, Solarized, Rosé Pine, Gruvbox, Everforest, Kanagawa and Nord,
+with their variants),
 colors, fonts, row height, units, pages and their order, graph style and more.
 The CPU and GPU graphs are red for AMD, green for NVIDIA and blue for Intel unless
 you pick a color. Right-click graphs for per-core view and kernel times. Double-click a graph for a

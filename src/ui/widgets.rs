@@ -1,6 +1,6 @@
 //! Buttons, menu rows and scroll bars.
 
-use super::theme::{mix, mnemonic_galley, mnemonic_key, rgb, Theme};
+use super::theme::{mix, mnemonic_galley, mnemonic_key, Theme};
 use egui::{pos2, vec2, Align, Id, Key, Modifiers, Popup, Rect, Response, Sense, Stroke, Ui};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -21,7 +21,7 @@ pub fn button_min(ui: &mut Ui, th: &Theme, text: &str, on: bool, min: f32) -> Re
 }
 
 pub fn button_as(ui: &mut Ui, th: &Theme, text: &str, on: bool, min: f32, look: Look) -> Response {
-    let red = if th.dark { rgb(0xff6b6b) } else { rgb(0xc92a2a) };
+    let red = th.danger;
     let base = match look {
         Look::Plain => mix(th.bg, th.text, 0.08),
         Look::Main => th.accent,

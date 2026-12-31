@@ -1,9 +1,9 @@
 //! Contents of the Settings dialog. Every change takes effect at once.
 
 use super::dialogs::Dialog;
-use super::theme::{brand, hex, mix, parse, system_font, Theme};
+use super::presets::PRESETS;
+use super::theme::{hex, parse, mix, system_font, Theme};
 use super::widgets::{button, button_min, segments, switch};
-use jarvis_core::sys::cpu_vendor;
 use super::{fonts, App, IDS, TITLES};
 use egui::{pos2, vec2, Align, ComboBox, Grid, Rect, ScrollArea, Sense, Ui};
 
@@ -71,17 +71,36 @@ fn spin(a: &mut App, ui: &mut Ui, th: &Theme, key: &str, range: std::ops::RangeI
     v != old
 }
 
-fn color(a: &mut App, ui: &mut Ui, key: &str) -> bool {
-    let auto = match key {
-        "color.gpu" => brand(a.core.perf.pages.iter().find(|p| p.kind == 4).map_or(0, |p| p.vendor)),
-        _ => brand(cpu_vendor()),
-    };
-    let mut c = parse(a.core.get(key)).unwrap_or(auto);
-    let r = egui::color_picker::color_edit_button_srgba(ui, &mut c, egui::color_picker::Alpha::Opaque);
-    if r.changed() {
-        a.core.set(key, &hex(c));
-    }
-    r.changed()
+/// Colour picker, with a button to go back to the theme's own colour.
+fn color(a: &mut App, ui: &mut Ui, th: &Theme, key: &str) -> bool {
+    let own = parse(a.core.get(key));
+    let gpu = || a.core.perf.pages.iter().find(|p| p.kind == 4).map_or(0, |p| p.vendor);
+    let mut c = own.unwrap_or_else(|| match key {
+        "accent" => th.accent,
+        "heat" => th.heat,
+        "color.memory" => th.graph[1],
+        "color.disk" => th.graph[2],
+        "color.net" => th.graph[3],
+        "color.gpu" => th.readable(th.maker(gpu())),
+        _ => th.graph[0],
+    });
+    ui.horizontal(|ui| {
+        let r = egui::color_picker::color_edit_button_srgba(ui, &mut c, egui::color_picker::Alpha::Opaque);
+        if r.changed() {
+            a.core.set(key, &hex(c));
+        }
+        let brand = matches!(key, "color.cpu" | "color.gpu");
+        let mut reset = false;
+        if own.is_some() {
+            let r = button_min(ui, th, if brand { "Use brand color" } else { "Use theme color" }, true, 40.0);
+            reset = if brand { r.on_hover_text("Red for AMD, green for NVIDIA, blue for Intel") } else { r }.clicked();
+            if reset {
+                a.core.set(key, "");
+            }
+        }
+        r.changed() || reset
+    })
+    .inner
 }
 
 pub fn show(a: &mut App, ui: &mut Ui, th: &Theme, page: &mut usize, max: f32) -> bool {
@@ -171,7 +190,8 @@ fn tab_list(a: &mut App, ui: &mut Ui, th: &Theme) -> bool {
 fn appearance(a: &mut App, ui: &mut Ui, th: &Theme) -> bool {
     let mut ch = false;
     ui.label("Theme:");
-    let themes = [("Follow system", "system"), ("Light", "light"), ("Dark", "dark"), ("Desktop colors (KDE)", "desktop")];
+    let mut themes = vec![("Follow system", "system"), ("Light", "light"), ("Dark", "dark"), ("Desktop colors (KDE)", "desktop")];
+    themes.extend(PRESETS.iter().map(|p| (p.name, p.id)));
     ch |= combo(a, ui, "theme", &themes, "");
     ui.end_row();
     ui.label("Row height:");
@@ -194,10 +214,10 @@ fn appearance(a: &mut App, ui: &mut Ui, th: &Theme) -> bool {
     });
     ui.end_row();
     ui.label("Accent color:");
-    ch |= color(a, ui, "accent");
+    ch |= color(a, ui, th, "accent");
     ui.end_row();
     ui.label("Heat map color:");
-    ch |= color(a, ui, "heat");
+    ch |= color(a, ui, th, "heat");
     ui.end_row();
     ui.label("");
     ch |= check(a, ui, "Rounded corners", "corners", "");
@@ -270,14 +290,7 @@ fn graphs(a: &mut App, ui: &mut Ui, th: &Theme) -> bool {
                 let mut c = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(r.min, r.size())).layout(egui::Layout::left_to_right(Align::Center)));
                 ch |= check(a, &mut c, text, &format!("show.{k}"), "");
                 let key = format!("color.{k}");
-                ch |= color(a, ui, &key);
-                if matches!(k, "cpu" | "gpu") && !a.core.get(&key).is_empty() {
-                    let r = button_min(ui, th, "Use brand color", true, 40.0);
-                    if r.on_hover_text("Red for AMD, green for NVIDIA, blue for Intel").clicked() {
-                        a.core.set(&key, "");
-                        ch = true;
-                    }
-                }
+                ch |= color(a, ui, th, &key);
             });
         }
     });

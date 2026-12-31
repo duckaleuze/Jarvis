@@ -1,7 +1,7 @@
 //! The Performance page: device list on the left, graphs on the right.
 
 use super::core::Core;
-use super::theme::{alpha, brand, mix, Theme};
+use super::theme::{alpha, mix, Theme};
 use super::widgets::{key, scroll_bar, BAR};
 use egui::epaint::{Mesh, Vertex, WHITE_UV};
 use egui::{pos2, vec2, Align, Color32, FontId, Key, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui};
@@ -29,7 +29,7 @@ fn points(core: &Core) -> usize {
 
 fn color(th: &Theme, pg: &Page) -> Color32 {
     if pg.kind == 4 && th.gpu_auto {
-        return th.readable(brand(pg.vendor));
+        return th.readable(th.maker(pg.vendor));
     }
     th.graph[(pg.kind as usize).min(4)]
 }

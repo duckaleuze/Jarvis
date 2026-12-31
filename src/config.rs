@@ -15,18 +15,13 @@ pub fn config_home() -> PathBuf {
     }
 }
 
-/// Default value of every setting that has one. The colours of the CPU and GPU
-/// have none: they follow the maker.
+/// Default value of every setting that has one. Colours have none: they
+/// follow the theme, and those of the CPU and GPU also the maker.
 fn default(k: &str) -> &'static str {
     match k {
         "interval" => "1000",
         "theme" => "system",
         "proc.view" => "apps",
-        "accent" => "#2ea8e6",
-        "heat" => "#ff9f43",
-        "color.memory" => "#a78bfa",
-        "color.disk" => "#34d399",
-        "color.net" => "#fbbf24",
         "density" => "1",
         "mem.metric" => "pss",
         "mem.inuse" => "kernel",

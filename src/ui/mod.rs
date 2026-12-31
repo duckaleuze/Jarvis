@@ -7,6 +7,7 @@ mod dialogs;
 mod fonts;
 mod icons;
 mod perf;
+mod presets;
 mod raster;
 mod settings;
 mod shell;

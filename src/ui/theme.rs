@@ -2,6 +2,7 @@
 
 use super::core::Core;
 use super::desktop;
+use super::presets::PRESETS;
 use egui::epaint::{text::LayoutJob, Mesh};
 use egui::{pos2, vec2, Align, Color32, CornerRadius, FontId, Galley, Margin, Painter, Pos2, Rect, Shadow, Stroke, TextFormat, TextStyle};
 use jarvis_core::sys::{cpu_vendor, AMD, INTEL, NVIDIA};
@@ -27,6 +28,11 @@ pub struct Theme {
     pub graph: [Color32; 5],
     /// The GPU colour was not chosen by hand: each one follows its maker.
     pub gpu_auto: bool,
+    brand: [Color32; 4],
+    /// Ending and deleting.
+    pub danger: Color32,
+    /// One of the well-known themes, whose colours are kept as they are.
+    preset: bool,
     /// No rounded corners.
     pub square: bool,
     pub heatmap: bool,
@@ -64,14 +70,17 @@ fn lightness(c: Color32) -> u32 {
     (*v.iter().max().unwrap() as u32 + *v.iter().min().unwrap() as u32) / 2
 }
 
-/// Red for AMD, green for NVIDIA, blue for Intel.
-pub fn brand(vendor: u16) -> Color32 {
-    rgb(match vendor {
-        AMD => 0xef4444,
-        NVIDIA => 0x86d31f,
-        INTEL => 0x3b8cff,
-        _ => 0x38bdf8,
-    })
+/// WCAG contrast between two colours, from 1 to 21.
+fn contrast(a: Color32, b: Color32) -> f32 {
+    let l = |c: Color32| {
+        let f = |v: u8| {
+            let v = v as f32 / 255.0;
+            if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * f(c.r()) + 0.7152 * f(c.g()) + 0.0722 * f(c.b()) + 0.05
+    };
+    let (a, b) = (l(a), l(b));
+    (a / b).max(b / a)
 }
 
 /// "Family,10,..." as Qt and KDE write it. Returns the family and pixel size.
@@ -88,7 +97,6 @@ pub fn system_font() -> (String, f32) {
 
 impl Theme {
     pub fn load(c: &Core) -> Self {
-        let color = |k: &str, d: u32| parse(c.get(k)).unwrap_or(rgb(d));
         let mode = c.get("theme");
         let sys = desktop::scheme_color("Colors:View", "BackgroundNormal");
         let mut t = Theme { dark: mode == "dark", ..Default::default() };
@@ -100,7 +108,23 @@ impl Theme {
         } else {
             (t.bg, t.chrome, t.text) = (rgb(0xffffff), rgb(0xeef1f6), rgb(0x131a24));
         }
-        t.accent = color("accent", 0x2ea8e6);
+        t.accent = rgb(0x2ea8e6);
+        t.heat = rgb(0xff9f43);
+        t.danger = rgb(if t.dark { 0xff6b6b } else { 0xc92a2a });
+        // Red for AMD, green for NVIDIA, blue for Intel, and for other makers.
+        t.brand = [0xef4444, 0x86d31f, 0x3b8cff, 0x38bdf8].map(rgb);
+        // Memory, disk, network.
+        let mut lines = [0xa78bfa, 0x34d399, 0xfbbf24].map(rgb);
+        let preset = PRESETS.iter().find(|p| p.id == mode);
+        if let Some(p) = preset {
+            t.preset = true;
+            t.dark = p.dark;
+            (t.bg, t.chrome, t.text) = (rgb(p.bg), rgb(p.chrome), rgb(p.text));
+            (t.accent, t.heat) = (rgb(p.accent), rgb(p.orange));
+            t.brand = [p.red, p.green, p.blue, p.blue].map(rgb);
+            lines = [p.purple, p.teal, p.yellow].map(rgb);
+            t.danger = t.legible(rgb(p.red), 4.0);
+        }
         if let (true, Some(bg)) = (mode == "desktop", sys) {
             t.dark = lightness(bg) < 128;
             t.bg = bg;
@@ -113,19 +137,24 @@ impl Theme {
             take(&mut t.text, "Colors:View", "ForegroundNormal");
             take(&mut t.accent, "Colors:Selection", "BackgroundNormal");
         }
+        t.accent = parse(c.get("accent")).unwrap_or(t.accent);
+        t.heat = parse(c.get("heat")).unwrap_or(t.heat);
         let dark = t.dark;
         let or = |a: f32, b: f32| if dark { a } else { b };
         t.line = mix(t.bg, t.text, or(0.10, 0.11));
         t.card = mix(t.bg, t.text, or(0.04, 0.03));
         t.dim = mix(t.bg, t.text, or(0.56, 0.58));
+        if t.preset {
+            t.dim = t.legible(t.dim, 3.8);
+        }
         t.hover = mix(t.bg, t.text, or(0.055, 0.045));
         t.select = mix(t.bg, t.accent, or(0.24, 0.17));
         t.select_line = mix(t.bg, t.accent, 0.6);
         t.section = if dark { mix(t.accent, t.text, 0.25) } else { mix(t.accent, Color32::BLACK, 0.3) };
         t.on_accent = if lightness(t.accent) > 125 { rgb(0x06121b) } else { Color32::WHITE };
-        t.heat = color("heat", 0xff9f43);
+        let own = [t.maker(cpu_vendor()), lines[0], lines[1], lines[2], t.maker(0)];
         for (i, k) in ["color.cpu", "color.memory", "color.disk", "color.net", "color.gpu"].iter().enumerate() {
-            t.graph[i] = t.readable(parse(c.get(k)).unwrap_or(if i == 0 { brand(cpu_vendor()) } else { t.accent }));
+            t.graph[i] = t.readable(parse(c.get(k)).unwrap_or(own[i]));
         }
         t.gpu_auto = c.get("color.gpu").is_empty();
         t.square = !c.on("corners");
@@ -136,8 +165,27 @@ impl Theme {
         t
     }
 
+    /// Move a colour towards the text colour until it stands out enough.
+    fn legible(&self, c: Color32, least: f32) -> Color32 {
+        let steps = (0..=8).map(|i| mix(c, self.text, i as f32 / 8.0));
+        steps.into_iter().find(|&x| contrast(x, self.bg) >= least).unwrap_or(self.text)
+    }
+
+    /// Colour for the maker of a CPU or GPU.
+    pub fn maker(&self, vendor: u16) -> Color32 {
+        self.brand[match vendor {
+            AMD => 0,
+            NVIDIA => 1,
+            INTEL => 2,
+            _ => 3,
+        }]
+    }
+
     /// Keep lines visible whatever the background.
     pub fn readable(&self, g: Color32) -> Color32 {
+        if self.preset {
+            return self.legible(g, 2.4);
+        }
         match lightness(g) {
             l if self.dark && l < 110 => mix(g, Color32::WHITE, 0.25),
             l if !self.dark && l > 140 => mix(g, Color32::BLACK, 0.22),
