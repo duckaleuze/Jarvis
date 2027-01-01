@@ -93,7 +93,7 @@ Then, in the source code:
 
 | Reading | Source | Why |
 |---|---|---|
-| Process memory | `smaps_rollup` (PSS) | The kernel walks the page tables. Shared memory is divided between the processes using it, so totals add up. Private (USS) and resident (RSS) can be chosen instead. |
+| Process memory | `smaps_rollup` (PSS) | The kernel walks the page tables. Shared memory is divided between the processes using it, so totals add up. Large processes are walked less often, and changes in their size are applied in between. Private (USS) and resident (RSS) can be chosen instead. |
 | Memory in use | total − available | Same as `free`. Can be switched to htop's formula. |
 | Process CPU | the scheduler's per process clock | Nanoseconds rather than the 10 ms steps of `/proc/PID/stat`. |
 | Total CPU | idle time | Tracked precisely; busy time is only sampled and misses short bursts. |

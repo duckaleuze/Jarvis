@@ -82,7 +82,7 @@ fn main() {
     }
     let _ = out.flush();
 
-    let mut gpus: HashMap<i32, procfs::GpuFds> = HashMap::new();
+    let mut tracks: HashMap<i32, (procfs::MemTrack, procfs::GpuFds)> = HashMap::new();
     let mut buf = Vec::new();
     for line in stdin.lock().lines() {
         let Ok(line) = line else { break };
@@ -92,13 +92,15 @@ fn main() {
         let ok = match (cmd, args.as_slice()) {
             ("read", pids) if reads => {
                 let now = procfs::now_ns();
-                gpus.retain(|p, _| pids.contains(&(*p as i64)));
+                tracks.retain(|p, _| pids.contains(&(*p as i64)));
                 for &p in pids {
                     let p = p as i32;
-                    let Ok(m) = procfs::smaps(p, &mut buf) else { continue };
+                    let Some(st) = procfs::stat(p, &mut buf) else { continue };
+                    let (mem, fds) = tracks.entry(p).or_default();
+                    let Ok(m) = mem.read(p, &st, now, 6, &mut buf) else { continue };
                     let (r, wr) = procfs::io(p, &mut buf).unwrap_or((0, 0));
                     let _ = write!(out, "p {p} {} {} {} {} {r} {wr}", m.pss, m.uss, m.rss, m.swap);
-                    for g in procfs::gpu(p, gpus.entry(p).or_default(), now, &mut buf) {
+                    for g in procfs::gpu(p, fds, now, &mut buf) {
                         let _ = write!(out, " {} {} {}", g.id, g.vram, g.gtt);
                         for e in g.eng {
                             let _ = write!(out, " {e}");

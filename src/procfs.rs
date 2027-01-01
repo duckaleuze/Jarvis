@@ -99,6 +99,8 @@ pub struct Stat {
     pub threads: u32,
     pub start: u64,
     pub rss_pages: u64,
+    /// Page faults that needed no disk, such as the first write to shared memory.
+    pub faults: u64,
 }
 
 pub fn stat(pid: i32, buf: &mut Vec<u8>) -> Option<Stat> {
@@ -106,12 +108,13 @@ pub fn stat(pid: i32, buf: &mut Vec<u8>) -> Option<Stat> {
     let a = s.iter().position(|&c| c == b'(')?;
     let b = s.iter().rposition(|&c| c == b')')?;
     let comm = String::from_utf8_lossy(&s[a + 1..b]).into_owned();
-    let mut st = Stat { comm, state: b'?', ppid: 0, flags: 0, nice: 0, threads: 0, start: 0, rss_pages: 0 };
+    let mut st = Stat { comm, state: b'?', ppid: 0, flags: 0, nice: 0, threads: 0, start: 0, rss_pages: 0, faults: 0 };
     for (i, f) in s[b + 1..].split(|&c| c == b' ').filter(|f| !f.is_empty()).enumerate() {
         match i {
             0 => st.state = f[0],
             1 => st.ppid = num(f) as i32,
             6 => st.flags = num(f),
+            7 => st.faults = num(f),
             16 => st.nice = num(f) as i32 * if f[0] == b'-' { -1 } else { 1 },
             17 => st.threads = num(f) as u32,
             19 => st.start = num(f),
@@ -157,6 +160,62 @@ pub fn smaps(pid: i32, buf: &mut Vec<u8>) -> Result<Mem, i32> {
     }
     m.swap = swap_pss.unwrap_or(swap);
     Ok(m)
+}
+
+/// Exact memory of one process, without walking its page tables every time.
+///
+/// That walk takes milliseconds for a browser, while the resident size comes
+/// for free with `stat`. Memory that appears or goes away is nearly always
+/// private, so between two walks the last result is moved by that difference.
+#[derive(Default)]
+pub struct MemTrack {
+    start: u64,
+    mem: Mem,
+    rss: u64,
+    at: u64,
+    cost: u64,
+    /// A relative that may share this memory has started or ended.
+    pub doubt: bool,
+    /// The last walk found something the size did not tell.
+    pub surprise: bool,
+    faults: u64,
+}
+
+impl MemTrack {
+    /// `rest` is how long a result lasts, in seconds, when nothing changes.
+    pub fn read(&mut self, pid: i32, st: &Stat, now: u64, rest: u64, buf: &mut Vec<u8>) -> Result<Mem, i32> {
+        let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) }.max(4096);
+        let moved = (st.rss_pages as i64 - self.rss as i64) * page;
+        // Even with no difference, it may have been swapped or shared.
+        const SECOND: u64 = 1_000_000_000;
+        let faults = st.faults.saturating_sub(self.faults) * page as u64;
+        let wait = if moved == 0 && (self.doubt || faults * 16 > self.mem.rss) {
+            self.cost * 1000
+        } else if moved == 0 {
+            (rest + pid as u64 % 8) * SECOND
+        } else if moved.unsigned_abs() * 16 > self.mem.rss {
+            self.cost * 100
+        } else {
+            (self.cost * 2000).min(30 * SECOND)
+        };
+        if self.at == 0 || self.start != st.start || now - self.at > wait {
+            let t = now_ns();
+            let mem = smaps(pid, buf)?;
+            *self = Self {
+                start: st.start,
+                surprise: self.at != 0 && (self.mem.pss as i64 + moved).abs_diff(mem.pss as i64) > 1 << 20,
+                mem,
+                rss: st.rss_pages,
+                faults: st.faults,
+                at: now,
+                cost: now_ns() - t,
+                doubt: false,
+            };
+        }
+        let moved = (st.rss_pages as i64 - self.rss as i64) * page;
+        let adj = |v: u64| (v as i64 + moved).max(0) as u64;
+        Ok(Mem { pss: adj(self.mem.pss), uss: adj(self.mem.uss), rss: adj(self.mem.rss), swap: self.mem.swap })
+    }
 }
 
 /// World readable approximation for processes whose smaps we may not read.

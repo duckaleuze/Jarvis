@@ -1,7 +1,7 @@
 //! Background sampling thread. Produces immutable snapshots for the UI.
 
 use crate::apps::{self, DesktopDb};
-use crate::procfs::{self, now_ns, slurp, GpuClient, GpuFds, Mem, ENGINES};
+use crate::procfs::{self, now_ns, slurp, GpuClient, GpuFds, Mem, MemTrack, ENGINES};
 use crate::sys::{Reader, Sys};
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -398,8 +398,7 @@ struct Track {
     rss: u64,
     mem: Mem,
     mem_exact: bool,
-    mem_at: u64,
-    mem_cost: u64,
+    exact: MemTrack,
     denied: bool,
     fds: GpuFds,
     gpu: Vec<GpuClient>,
@@ -522,8 +521,7 @@ impl Sampler {
                         rss: 0,
                         mem: Mem::default(),
                         mem_exact: false,
-                        mem_at: 0,
-                        mem_cost: 0,
+                        exact: MemTrack::default(),
                         denied: false,
                         fds: GpuFds::default(),
                         gpu: Vec::new(),
@@ -544,6 +542,7 @@ impl Sampler {
             }
             let k = self.tracks.get_mut(&pid).unwrap();
             k.seen = tick;
+            k.exact.doubt |= k.ppid != st.ppid;
             k.ppid = st.ppid;
             let dt = (t - k.cpu.0).max(1);
             let cores = cpu.saturating_sub(k.cpu.1) as f64 / dt as f64;
@@ -588,32 +587,15 @@ impl Sampler {
                 if k.denied {
                     denied.push(pid);
                 }
-                // Exact memory means a page table walk. Skip it when nothing
-                // changed, and never spend over 2.5% of the time on one process.
                 let changed = st.rss_pages != k.rss;
-                let old = t - k.mem_at > 6_000_000_000 + (pid as u64 % 8) * 500_000_000;
-                if detail && !k.denied && (changed || old) {
-                    if t - k.mem_at > k.mem_cost * 40 {
-                        match procfs::smaps(pid, &mut buf) {
-                            Ok(m) => {
-                                k.mem_at = t;
-                                k.mem_cost = now_ns() - t;
-                                (k.mem, k.mem_exact, k.rss) = (m, true, st.rss_pages);
-                            }
-                            Err(libc::EACCES | libc::EPERM) => {
-                                k.denied = true;
-                                denied.push(pid);
-                            }
-                            Err(_) => {}
+                if detail && !k.denied {
+                    match k.exact.read(pid, &st, t, 30, &mut buf) {
+                        Ok(m) => (k.mem, k.mem_exact, k.rss) = (m, true, st.rss_pages),
+                        Err(libc::EACCES | libc::EPERM) => {
+                            k.denied = true;
+                            denied.push(pid);
                         }
-                    } else {
-                        let page = 4096i64.max(unsafe { libc::sysconf(libc::_SC_PAGESIZE) });
-                        let d = (st.rss_pages as i64 - k.rss as i64) * page;
-                        let adj = |v: u64| (v as i64 + d).max(0) as u64;
-                        k.mem.pss = adj(k.mem.pss);
-                        k.mem.uss = adj(k.mem.uss);
-                        k.mem.rss = adj(k.mem.rss);
-                        k.rss = st.rss_pages;
+                        Err(_) => {}
                     }
                 }
                 if k.denied && detail && !helper_on && (changed || k.mem_exact) {
@@ -676,6 +658,7 @@ impl Sampler {
             }
         }
 
+        self.doubt_relatives(tick);
         self.settle_exits(tick);
         for p in procs.iter_mut() {
             if let (Some(&(t, r, w)), Some(k)) = (io_now.get(&p.pid), self.tracks.get_mut(&p.pid)) {
@@ -732,6 +715,28 @@ impl Sampler {
             net_known,
             detailed: detail,
             cost_ms: (now_ns() - t0) as f32 / 1e6,
+        }
+    }
+
+    /// After a fork, parent and children share memory until one of them writes
+    /// to it or ends, and the size of the others says nothing about that.
+    fn doubt_relatives(&mut self, tick: u64) {
+        let moved: Vec<(i32, i32, Arc<Info>)> = self
+            .tracks
+            .iter_mut()
+            .filter_map(|(pid, k)| {
+                let s = std::mem::take(&mut k.exact.surprise);
+                (s || k.seen != tick || k.born == tick).then(|| (*pid, k.ppid, k.info.clone()))
+            })
+            .collect();
+        if moved.len() == self.tracks.len() {
+            return; // the first sample
+        }
+        for (of, ppid, info) in moved {
+            for (pid, k) in &mut self.tracks {
+                let kin = *pid == ppid || k.ppid == of || k.ppid == ppid && k.info.comm == info.comm;
+                k.exact.doubt |= kin && *pid != of;
+            }
         }
     }
 
