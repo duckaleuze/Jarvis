@@ -82,10 +82,13 @@ jobs:
           IMAGE: ${{ matrix.image }}
         run: |
           docker run --rm -v "$PWD:/src:ro" "$IMAGE" sh -euc '
-            if command -v apt-get; then apt-get update && apt-get install -y curl sudo fontconfig
+            if command -v apt-get; then apt-get update && apt-get install -y curl sudo fontconfig libx11-xcb1
             elif command -v dnf; then dnf install -y curl sudo fontconfig tar gzip
-            elif command -v pacman; then pacman -Syu --noconfirm --needed curl sudo fontconfig
-            else zypper -n install curl sudo fontconfig tar gzip; fi >/dev/null
+              if sh < /src/install.sh; then exit 1; fi
+              test ! -e /usr/local/bin/jarvis
+              dnf install -y libX11-xcb
+            elif command -v pacman; then pacman -Syu --noconfirm --needed curl sudo fontconfig libx11
+            else zypper -n install curl sudo fontconfig tar gzip libX11-xcb1; fi >/dev/null
             sh < /src/install.sh
             jarvis --version
             jarvis --dump 1 | head -n 4

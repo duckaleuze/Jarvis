@@ -93,6 +93,12 @@ main() {
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     if [ "${1:-}" = --build ]; then build; else download; fi
+    if ! out=$("$from/jarvis" --version 2>&1); then
+        case $out in
+        *"shared libraries"*) fail "Nothing was installed, because this system lacks a library Jarvis needs:
+$out" ;;
+        esac
+    fi
 
     root install -Dm755 "$from/jarvis" /usr/local/bin/jarvis ||
         fail "Could not write to /usr/local. If this system is read-only, use the AppImage: $releases/latest"

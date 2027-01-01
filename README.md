@@ -59,7 +59,7 @@ unpack it and run `jarvis`. Keep `jarvis-helper` next to it; it is used for admi
 
 `x86_64` is for normal PCs (Intel and AMD). `aarch64` is for 64-bit ARM, such as a Raspberry Pi 4
 or 5 with a 64-bit system (**needs testing**, see below). Everything needs a distribution from 2022 or
-later (glibc 2.35), with D-Bus and fontconfig, which every desktop has. Wayland and X11 both work.
+later (glibc 2.35), with D-Bus, fontconfig and libX11, which desktops normally have. Wayland and X11 both work.
 
 GitHub builds and signs the releases from the code here ([how](.github/workflows/release.yml)).
 To check a file you downloaded: `gh attestation verify FILE --repo duckaleuze/Jarvis`
