@@ -3,7 +3,7 @@
 [![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/jarvis/)
 
 A tiny, fast and accurate task manager for Linux, written in Rust. The download is
-about 4 MB, and Jarvis itself uses [13 MB of memory](#memory-and-cpu-use).
+about 4 MB, and Jarvis itself uses [13.5 MB of memory](#memory-and-cpu-use).
 
 The interface uses egui and is drawn by the CPU, so no graphics driver is loaded into
 the program; that is what keeps its memory low.
@@ -20,10 +20,11 @@ Four of the 22 themes:
 
 ## Memory and CPU use
 
-![Memory: Jarvis 13 MB, KDE System Monitor 131 MB, Mission Center 194 MB, Resources 88 MB, Windows 11 Task Manager about 46 MB. CPU: Jarvis 0.14%, KDE System Monitor 0.08%, Mission Center 0.26%, Resources 0.12%, Windows 11 Task Manager about 0.6%.](docs/comparison.png)
+![Memory: Jarvis 13.5 MB, KDE System Monitor 131 MB, Mission Center 194 MB, Resources 88 MB, Windows 11 Task Manager about 46 MB. CPU: Jarvis 0.06%, KDE System Monitor 0.08%, Mission Center 0.26%, Resources 0.12%, Windows 11 Task Manager about 0.6%.](docs/comparison.png)
 
 Linux apps: middle value of five one-minute runs of each on the same PC (i7-12700KF, December 2026), with
 the process list open, default settings, a window of the same size and helper programs included.
+Jarvis was measured again with version 0.2.4, later the same day as the other apps.
 Memory is PSS; CPU is the share of the whole processor. Jarvis was installed normally; as an AppImage
 it uses 28 MB, because another process keeps the AppImage open.
 
@@ -104,6 +105,8 @@ Then, in the source code:
 A value starting with `~` is an estimate: Linux does not let normal users read
 the exact memory of other users' processes. **⋯ > Administrator readings**
 starts a small helper through polkit that can. It ends with the program.
+The installed version asks for your password only the first time, and only *reading* is
+remembered: ending or changing a system process still asks. Settings > General turns that off.
 
 `jarvis --dump` prints one reading as text, and `tests/accuracy.py` compares
 the program against workloads whose true usage is known.
