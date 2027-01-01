@@ -120,6 +120,8 @@ jobs:
           # Stands in for typing the password.
           sudo env PKEXEC_UID="$(id -u)" $helper remember </dev/null
           sudo sh -c 'cat /etc/polkit-1/rules.d/49-jarvis-*.rules'
+          # Here nobody sits at a screen, which the rule asks for.
+          sudo sh -c "sed -i 's/ && subject.local && subject.active//' /etc/polkit-1/rules.d/49-jarvis-*.rules"
           sleep 2
           expect "read, after" "$(allowed read)" yes
           expect "control, after" "$(allowed control)" no
