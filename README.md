@@ -135,6 +135,12 @@ Ctrl+N run new task, Ctrl+, settings, F10 menu, F5 refresh, Ctrl+Tab next page.
   apps are recognised by how they were started.
 - The network column shows an app's total, not each of its processes.
 
+## How it was made
+
+Jarvis was made with the help of AI. Its readings are checked against workloads whose
+true usage is known (`tests/accuracy.py`), and the code is all here to read. If something
+looks wrong, please [open an issue](https://github.com/duckaleuze/Jarvis/issues).
+
 ## License
 
 [GPL-3.0-or-later](LICENSE). This program comes with no warranty.
