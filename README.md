@@ -3,10 +3,14 @@
 [![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/jarvis/)
 
 A tiny, fast and accurate task manager for Linux, written in Rust. The download is
-about 4 MB, and Jarvis itself uses [13.5 MB of memory](#memory-and-cpu-use).
+about 4 MB, and Jarvis itself uses [13 MB of memory](#compared-to-other-task-managers).
 
 The interface uses egui and is drawn by the CPU, so no graphics driver is loaded into
 the program; that is what keeps its memory low.
+
+[![Short preview: ending a game that slows the PC down, then Jarvis opening faster than a potato falls off a table](docs/preview.webp)](https://github.com/duckaleuze/Jarvis/releases/download/v0.2.4/Jarvis-video.mp4)
+
+[Get the full video](https://github.com/duckaleuze/Jarvis/releases/download/v0.2.4/Jarvis-video.mp4) (1:12, with music, 8 MB)
 
 ![Processes page](docs/processes.png)
 
@@ -18,21 +22,19 @@ Four of the 22 themes:
 
 ![Catppuccin Mocha, Gruvbox Dark, Rosé Pine Dawn and Tokyo Night](docs/themes.png)
 
-## Memory and CPU use
+## Compared to other task managers
 
-![Memory: Jarvis 13.5 MB, KDE System Monitor 131 MB, Mission Center 194 MB, Resources 88 MB, Windows 11 Task Manager about 46 MB. CPU: Jarvis 0.06%, KDE System Monitor 0.08%, Mission Center 0.26%, Resources 0.12%, Windows 11 Task Manager about 0.6%.](docs/comparison.png)
+![Jarvis, Resources, Mission Center and KDE System Monitor, in that order. Opens: 0.11, 0.38, 0.54 and 0.66 seconds. Closes: 5, 11, 6 and 962 ms. Switches page: 7, 15, 66 and 26 ms. Searches: 8, 174, 178 and 19 ms. Shows a new program: 0.6, 0.9, 1.5 and 1.9 seconds. Notices one ended: 0.6, 0.5, 1.4 and 4.4 seconds. Memory: 13, 93, 167 and 126 MB. Video memory: 0, 26, 26 and 71 MB. CPU while open: 0.04, 0.10, 0.24 and 0.09%. CPU while minimized: 0.02, 0.07, 0.19 and 0.08%.](docs/comparison.png)
 
-Linux apps: middle value of five one-minute runs of each on the same PC (i7-12700KF, December 2026), with
-the process list open, default settings, a window of the same size and helper programs included.
-Jarvis was measured again with version 0.2.4, later the same day as the other apps.
-Memory is PSS; CPU is the share of the whole processor. Jarvis was installed normally; as an AppImage
-it uses 28 MB, because another process keeps the AppImage open.
+All measured on the same PC (i7-12700KF, January 2027) with default settings and windows of the same size:
+Jarvis 0.2.4, Resources 51.0, Mission Center 1.2.0 and KDE System Monitor 6.8.4.
 
-\* **Only Windows 11 Task Manager was measured on different PCs. Everything else was measured on
-the same PC.** The Windows numbers come from other people's tests, so they are only a rough guide: memory from
-[Windows Latest](https://www.windowslatest.com/2026/12/28/i-tested-a-free-rust-rebuild-of-windows-11s-shell-and-it-ran-up-to-10x-faster-than-microsofts-from-task-manager-to-file-explorer-and-the-taskbar/),
-CPU from the middle of the 0.4% to 0.8% in
-[this benchmark](https://praveentechworld.com/blog/tmog-vs-process-explorer-vs-task-manager).
+- **Times** are the middle value of repeated tries, 15 for opening and closing. "Opens" ends when the process list is ready.
+- **Memory and CPU** are from two runs of each app with the process list open, helper programs included.
+  Memory is PSS; CPU is the share of the whole processor.
+- Jarvis was installed normally. As an AppImage it uses 28 MB, because another process keeps the AppImage open.
+
+\* Timed on the process counter of Resources instead of its list.
 
 ## Install
 
