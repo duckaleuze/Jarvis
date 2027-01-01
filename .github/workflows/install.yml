@@ -112,29 +112,38 @@ jobs:
           ./install.sh --build
           helper=/usr/local/lib/jarvis/jarvis-helper
           session() { sudo systemd-run -q --pipe --wait -p PAMName=login -p User="$USER" "$@"; }
-          # "yes" if polkit would allow it without asking
-          allowed() { session sh -c "pkcheck --action-id org.jarvis.helper.$1 --process \$\$ >/dev/null 2>&1 && echo yes || echo no"; }
+          # "yes" if polkit would allow it without asking, "no" if it would ask.
+          # In a file because systemd-run has its own meaning for $.
+          cat > /tmp/allowed <<'END'
+          pkcheck --action-id org.jarvis.helper.$1 --process $$ >/dev/null 2>&1
+          case $? in 0) echo yes;; 1|2|3) echo no;; *) echo error;; esac
+          END
+          # pkexec wants a parent other than systemd.
+          printf 'pkexec --disable-internal-agent %s "$@"\nexit $?\n' $helper > /tmp/start
+          allowed() { session sh /tmp/allowed "$1"; }
           expect() { echo "$1: $2"; test "$2" = "$3"; }
           pkaction --version
           expect "read, before" "$(allowed read)" no
           # Stands in for typing the password.
           sudo env PKEXEC_UID="$(id -u)" $helper remember </dev/null
           sudo sh -c 'cat /etc/polkit-1/rules.d/49-jarvis-*.rules'
-          # Here nobody sits at a screen, which the rule asks for.
-          sudo sh -c "sed -i 's/ && subject.local && subject.active//' /etc/polkit-1/rules.d/49-jarvis-*.rules"
+          sleep 2
+          expect "read, after, without a screen" "$(allowed read)" no
+          # "local" means a session with a screen, which this machine cannot have.
+          sudo sh -c "sed -i 's/ && subject.local//' /etc/polkit-1/rules.d/49-jarvis-*.rules"
           sleep 2
           expect "read, after" "$(allowed read)" yes
           expect "control, after" "$(allowed control)" no
           expect "remember, after" "$(allowed remember)" no
           sleep 300 & victim=$!
           start=$(cut -d' ' -f22 /proc/$victim/stat)
-          out=$(printf 'read 1\nkill %s %s 9\nnice %s %s 5\nforget\n' $victim $start $victim $start | session pkexec $helper read)
+          out=$(printf 'read 1\nkill %s %s 9\nnice %s %s 5\nforget\n' $victim $start $victim $start | session sh /tmp/start read)
           echo "$out"
           echo "$out" | grep -q '^p 1 '
           expect "kill, nice and forget" "$(echo "$out" | tail -n 3 | tr '\n' ' ')" "22 22 0 "
           kill -0 $victim
           sleep 2
           expect "read, after forgetting" "$(allowed read)" no
-          ! session pkexec --disable-internal-agent $helper control </dev/null
-          ! session pkexec --disable-internal-agent $helper </dev/null
+          if session sh /tmp/start control </dev/null; then exit 1; fi
+          if session sh /tmp/start </dev/null; then exit 1; fi
           ./install.sh --remove
