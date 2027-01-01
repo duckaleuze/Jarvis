@@ -1,7 +1,7 @@
 # Jarvis
 
 A tiny, fast and accurate task manager for Linux, written in Rust. The download is
-about 4 MB, and it runs in [13 MB of memory](#memory-and-cpu-use).
+about 4 MB, and Jarvis itself uses [13 MB of memory](#memory-and-cpu-use).
 
 The interface uses egui and is drawn by the CPU, so no graphics driver is loaded into
 the program; that is what keeps its memory low.
