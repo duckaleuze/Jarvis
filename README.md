@@ -1,5 +1,7 @@
 # Jarvis
 
+[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/jarvis/)
+
 A tiny, fast and accurate task manager for Linux, written in Rust. The download is
 about 4 MB, and Jarvis itself uses [13 MB of memory](#memory-and-cpu-use).
 
