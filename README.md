@@ -14,6 +14,20 @@ Four of the 22 themes:
 
 ![Catppuccin Mocha, Gruvbox Dark, Rosé Pine Dawn and Tokyo Night](docs/themes.png)
 
+## Memory and CPU use
+
+![Memory: Jarvis 13 MB, KDE System Monitor 131 MB, Mission Center 194 MB, Resources 88 MB, Windows 11 Task Manager about 46 MB. CPU: Jarvis 0.14%, KDE System Monitor 0.08%, Mission Center 0.26%, Resources 0.12%, Windows 11 Task Manager about 0.6%.](docs/comparison.png)
+
+Linux apps: middle value of five one-minute runs of each on the same PC (i7-12700KF, December 2026), with
+the process list open, default settings, a window of the same size and helper programs included.
+Memory is PSS; CPU is the share of the whole processor. Jarvis was installed normally; as an AppImage
+it uses 28 MB, because another process keeps the AppImage open.
+
+\* Not measured on the same PC, so only a rough guide: memory from
+[Windows Latest](https://www.windowslatest.com/2026/12/28/i-tested-a-free-rust-rebuild-of-windows-11s-shell-and-it-ran-up-to-10x-faster-than-microsofts-from-task-manager-to-file-explorer-and-the-taskbar/),
+CPU from the middle of the 0.4% to 0.8% in
+[this benchmark](https://praveentechworld.com/blog/tmog-vs-process-explorer-vs-task-manager).
+
 ## Download
 
 Get the AppImage from the [latest release](https://github.com/duckaleuze/Jarvis/releases/latest),
