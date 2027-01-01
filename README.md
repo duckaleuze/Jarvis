@@ -33,22 +33,36 @@ the same PC.** The Windows numbers come from other people's tests, so they are o
 CPU from the middle of the 0.4% to 0.8% in
 [this benchmark](https://praveentechworld.com/blog/tmog-vs-process-explorer-vs-task-manager).
 
-## Download
+## Install
 
-Get the AppImage from the [latest release](https://github.com/duckaleuze/Jarvis/releases/latest),
-make it executable and run it:
+### 1. Install script (recommended)
 
-- `Jarvis-*-x86_64.AppImage` for normal PCs (Intel and AMD)
-- `Jarvis-*-aarch64.AppImage` for 64-bit ARM, such as a Raspberry Pi 4 or 5 with a
-  64-bit system (**needs testing**, see below)
+    curl -fsSL https://raw.githubusercontent.com/duckaleuze/Jarvis/main/install.sh | sh
 
-It needs a distribution from 2022 or later (glibc 2.35). To check a download, put its
-`.sha256` file next to it and run `sha256sum -c` on that file.
+It downloads the latest release, checks it and installs it to `/usr/local`, so it asks for
+your password. **To update, run the same command again.** To uninstall:
 
-Since 0.2.2, GitHub builds and signs the releases from the code here
-([how](.github/workflows/release.yml)). To check that with the GitHub CLI:
+    curl -fsSL https://raw.githubusercontent.com/duckaleuze/Jarvis/main/install.sh | sh -s -- --remove
 
-    gh attestation verify Jarvis-*.AppImage --repo duckaleuze/Jarvis
+### 2. AppImage
+
+Nothing to install, so it is also the one for read-only systems such as SteamOS. Get it from the
+[latest release](https://github.com/duckaleuze/Jarvis/releases/latest), make it executable and run it.
+It uses more memory: 28 MB instead of 13 MB.
+
+### 3. Binary
+
+Get `Jarvis-*.tar.gz` from the [latest release](https://github.com/duckaleuze/Jarvis/releases/latest),
+unpack it and run `jarvis`. Keep `jarvis-helper` next to it; it is used for administrator readings.
+
+### Which file?
+
+`x86_64` is for normal PCs (Intel and AMD). `aarch64` is for 64-bit ARM, such as a Raspberry Pi 4
+or 5 with a 64-bit system (**needs testing**, see below). Everything needs a distribution from 2022 or
+later (glibc 2.35), with D-Bus and fontconfig, which every desktop has. Wayland and X11 both work.
+
+GitHub builds and signs the releases from the code here ([how](.github/workflows/release.yml)).
+To check a file you downloaded: `gh attestation verify FILE --repo duckaleuze/Jarvis`
 
 ### ARM users: please help test
 
@@ -60,14 +74,20 @@ processor name, temperatures and GPU usage are the most likely to be missing.
 
 ## Build
 
-    ./install.sh             build and install to /usr/local (asks for sudo)
-    ./install.sh --remove    uninstall
-    cargo run --release      try it without installing
-    ./appimage.sh            make an AppImage (needs appimagetool)
+Building needs Rust 1.95 or newer, a C compiler, pkg-config and the D-Bus and X11 development files:
 
-Building needs Rust 1.95+, pkg-config and the D-Bus library (`dbus`, or
-`libdbus-1-dev` on Debian and Ubuntu). Running it needs D-Bus and fontconfig, which
-every desktop has. Works on Wayland and X11.
+| | |
+| --- | --- |
+| Arch, CachyOS | `sudo pacman -S --needed git base-devel rust dbus libx11` |
+| Debian 13, Ubuntu 24.04 | `sudo apt install git gcc pkg-config libdbus-1-dev libx11-dev libx11-xcb-dev rustup && rustup default stable` |
+| Fedora | `sudo dnf install git gcc pkgconf dbus-devel libX11-devel cargo` |
+| openSUSE Tumbleweed | `sudo zypper install git gcc pkg-config dbus-1-devel libX11-devel cargo` |
+
+Then, in the source code:
+
+    cargo run --release      try it without installing
+    ./install.sh --build     build it and install that
+    ./appimage.sh            make an AppImage (needs appimagetool)
 
 ## Where the numbers come from
 

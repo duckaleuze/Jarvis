@@ -1,17 +1,21 @@
-# Runs install.sh on several distributions, with the packages the README names.
+# Runs install.sh on several distributions: building, with the packages the README
+# names, and downloading the latest release.
 name: Install
 
 on:
   push:
     branches: [main]
     paths: [install.sh, Cargo.toml, Cargo.lock, .github/workflows/install.yml]
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  install:
+  build:
     strategy:
       fail-fast: false
       matrix:
@@ -31,7 +35,7 @@ jobs:
           - image: opensuse/tumbleweed:latest
             packages: zypper -n install git gcc pkg-config dbus-1-devel libX11-devel cargo
             test: zypper -n install sudo fontconfig tar gzip findutils
-    name: ${{ matrix.image }}
+    name: build, ${{ matrix.image }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -49,10 +53,43 @@ jobs:
             sh -euc "$TEST"
             cp -r /src /build && cd /build && rm -rf target
             cargo --version
-            ./install.sh
+            ./install.sh --build
             jarvis --version
             jarvis --dump 1 | head -n 4
             ls -l /usr/local/lib/jarvis/jarvis-helper /usr/share/polkit-1/actions/org.jarvis.helper.policy
             ./install.sh --remove
+            ! command -v jarvis
+            test ! -e /usr/local/lib/jarvis'
+
+  download:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04]
+        image: ["ubuntu:22.04", "debian:13", "fedora:latest", "archlinux:latest", "opensuse/tumbleweed:latest"]
+        include:
+          - runner: ubuntu-24.04-arm
+            image: ubuntu:22.04
+    name: download, ${{ matrix.image }} on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install, update and remove
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm -v "$PWD:/src:ro" "$IMAGE" sh -euc '
+            if command -v apt-get; then apt-get update && apt-get install -y curl sudo fontconfig
+            elif command -v dnf; then dnf install -y curl sudo fontconfig tar gzip
+            elif command -v pacman; then pacman -Syu --noconfirm --needed curl sudo fontconfig
+            else zypper -n install curl sudo fontconfig tar gzip; fi >/dev/null
+            sh < /src/install.sh
+            jarvis --version
+            jarvis --dump 1 | head -n 4
+            sh < /src/install.sh | grep "already the latest"
+            sh -s -- --remove < /src/install.sh
             ! command -v jarvis
             test ! -e /usr/local/lib/jarvis'

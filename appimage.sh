@@ -1,8 +1,8 @@
 #!/bin/sh
-# Build dist/Jarvis-VERSION-ARCH.AppImage, a .tar.gz with just the programs, and
-# their SHA-256 files. ARCH is this
-# computer's, or set ARCH=aarch64 to build for 64-bit ARM elsewhere; that needs
-# a cross compiler, set up through the usual CARGO_TARGET_... variables.
+# Build dist/Jarvis-VERSION-ARCH.AppImage, a .tar.gz with the plain programs
+# (which install.sh downloads) and their SHA-256 files. ARCH is this computer's,
+# or set ARCH=aarch64 to build for 64-bit ARM elsewhere; that needs a cross
+# compiler, set up through the usual CARGO_TARGET_... variables.
 # Needs what building needs, plus a C compiler and appimagetool (set
 # APPIMAGETOOL to its path, and RUNTIME to a runtime file to work offline).
 # The result runs on systems with the same or a newer glibc than this one, so
@@ -42,12 +42,13 @@ while read -r name ver _; do
     done
 done
 
-# The plain programs. Without "linux" in the name, so that stores that look for
+# The plain programs, for install.sh and by hand. Without "linux" in the name, so that stores that look for
 # a Linux download keep taking the AppImage.
 name="Jarvis-$version-$arch"
 rm -rf "${target:?}/$name"
 mkdir -p "$target/$name" dist
-cp "$dir/usr/bin/jarvis" "$dir/usr/bin/jarvis-helper" LICENSE "$target/$name/"
+cp "$dir/usr/bin/jarvis" "$dir/usr/bin/jarvis-helper" LICENSE assets/jarvis.desktop assets/jarvis.svg \
+    assets/org.jarvis.helper.policy "$target/$name/"
 cp -r "$dir/usr/share/doc/jarvis/libraries" "$target/$name/licenses"
 tar -czf "dist/$name.tar.gz" --owner=0 --group=0 -C "$target" "$name"
 
