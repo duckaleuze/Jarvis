@@ -86,9 +86,9 @@ jobs:
             elif command -v dnf; then dnf install -y curl sudo fontconfig tar gzip
               if sh < /src/install.sh; then exit 1; fi
               test ! -e /usr/local/bin/jarvis
-              dnf install -y libX11-xcb
+              dnf install -y libX11 libX11-xcb
             elif command -v pacman; then pacman -Syu --noconfirm --needed curl sudo fontconfig libx11
-            else zypper -n install curl sudo fontconfig tar gzip libX11-xcb1; fi >/dev/null
+            else zypper -n install curl sudo fontconfig tar gzip libX11-6 libX11-xcb1; fi >/dev/null
             sh < /src/install.sh
             jarvis --version
             jarvis --dump 1 | head -n 4
