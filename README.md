@@ -1,8 +1,10 @@
 # Jarvis
 
-A small, accurate task manager for Linux that works like the one in Windows 10,
-with a modern look. Written in Rust. The interface uses egui and is drawn by the CPU, so
-no graphics driver is loaded into the program; that is what keeps its memory low.
+A tiny, fast and accurate task manager for Linux, written in Rust. The download is
+about 4 MB, and it runs in [13 MB of memory](#memory-and-cpu-use).
+
+The interface uses egui and is drawn by the CPU, so no graphics driver is loaded into
+the program; that is what keeps its memory low.
 
 ![Processes page](docs/processes.png)
 
