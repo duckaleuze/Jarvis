@@ -8,9 +8,9 @@ about 4 MB, and Jarvis itself uses [13 MB of memory](#compared-to-other-task-man
 The interface uses egui and is drawn by the CPU, so no graphics driver is loaded into
 the program; that is what keeps its memory low.
 
-[![Short preview: ending a game that slows the PC down, then Jarvis opening faster than a potato falls off a table](docs/preview.webp)](https://github.com/duckaleuze/Jarvis/releases/download/v0.2.4/Jarvis-video.mp4)
+[![Short preview: ending a game that slows the PC down, then Jarvis opening faster than a potato falls off a table](docs/preview.webp)](https://www.youtube.com/watch?v=vBqcR4HlY1A)
 
-[Get the full video](https://github.com/duckaleuze/Jarvis/releases/download/v0.2.4/Jarvis-video.mp4) (1:12, with music, 8 MB)
+[Watch the full video on YouTube](https://www.youtube.com/watch?v=vBqcR4HlY1A) (1:12)
 
 ![Processes page](docs/processes.png)
 
