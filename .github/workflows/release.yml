@@ -81,9 +81,44 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  # Alpine Linux has another C library (musl), so it gets its own build.
+  alpine:
+    name: alpine, ${{ matrix.arch }}
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test, build and click around at random
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src alpine:3.25 sh -euc '
+            apk add --no-cache build-base cargo pkgconf libx11-dev fontconfig font-dejavu dbus >/dev/null
+            cargo test --release --locked --features static-dbus
+            ./alpine.sh
+            mkdir /tmp/plain
+            tar -xzf dist/Jarvis-*-musl.tar.gz -C /tmp/plain --strip-components=1
+            /tmp/plain/jarvis --dump 1 | head -n 20
+            export XDG_CONFIG_HOME=/tmp/config XDG_RUNTIME_DIR=/tmp
+            export JARVIS_SCRIPT="size 1000 640;wait 2500;monkey 1 8000"
+            cargo build --release --locked --features static-dbus,shots --target-dir target/shots
+            timeout 600 dbus-run-session -- target/shots/release/jarvis'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: alpine-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+
   publish:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [build, alpine]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -104,6 +139,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          { echo "**SHA-256**"; echo; sed 's/^/    /' dist/*.sha256; } > notes.md
+          { echo "**SHA-256**"; echo; sed 's/^/    /' dist/*.sha256; echo; echo "The files with \`musl\` are only for Alpine Linux."; } > notes.md
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Jarvis ${GITHUB_REF_NAME#v}" --notes-file notes.md

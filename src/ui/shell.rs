@@ -233,8 +233,9 @@ impl ApplicationHandler<()> for Shell {
         if self.app.pump() {
             self.ask();
         }
-        // Return what start-up and dialogs needed to the system.
+        // Return what start-up and dialogs needed to the system. musl does so by itself.
         self.ticks += 1;
+        #[cfg(target_env = "gnu")]
         if self.ticks == 6 || self.ticks % 60 == 0 {
             unsafe { libc::malloc_trim(0) };
         }

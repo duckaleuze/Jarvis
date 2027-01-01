@@ -79,7 +79,8 @@ fn main() {
         std::env::remove_var(v);
     }
     // One heap for all threads, and large blocks returned at once: this program
-    // allocates little and should stay small.
+    // allocates little and should stay small. Only glibc needs this and has it.
+    #[cfg(target_env = "gnu")]
     unsafe {
         libc::mallopt(libc::M_ARENA_MAX, 1);
         libc::mallopt(libc::M_MMAP_THRESHOLD, 64 * 1024);

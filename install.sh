@@ -22,7 +22,9 @@ fail() {
 }
 
 root() {
-    if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi
+    if [ "$(id -u)" = 0 ]; then "$@"
+    elif command -v sudo >/dev/null; then sudo "$@"
+    else doas "$@"; fi
 }
 
 remove() {
@@ -44,7 +46,10 @@ download() {
     *) fail "There is no download for $arch. Get the source code and run ./install.sh --build" ;;
     esac
     libc=$(getconf GNU_LIBC_VERSION 2>/dev/null | cut -d' ' -f2) || true
-    if [ -z "$libc" ] || [ "$(printf '%s\n' 2.35 "$libc" | sort -V | head -n 1)" != 2.35 ]; then
+    musl=
+    if [ -z "$libc" ] && [ -e "/lib/ld-musl-$arch.so.1" ]; then
+        musl=-musl # Alpine Linux, which has its own download.
+    elif [ -z "$libc" ] || [ "$(printf '%s\n' 2.35 "$libc" | sort -V | head -n 1)" != 2.35 ]; then
         fail "The download needs glibc 2.35 or newer (distributions from 2022 on). This system has ${libc:-another C library}.
 Get the source code and run ./install.sh --build"
     fi
@@ -56,7 +61,7 @@ Get the source code and run ./install.sh --build"
         exit
     fi
 
-    name="Jarvis-$new-$arch"
+    name="Jarvis-$new-$arch$musl"
     echo "Downloading Jarvis $new..."
     cd "$tmp"
     curl -fsSLO "$releases/download/v$new/$name.tar.gz"
@@ -86,7 +91,7 @@ main() {
     "" | --build) ;;
     *) fail "Unknown option: $1. There are --build and --remove." ;;
     esac
-    [ "$(id -u)" = 0 ] || command -v sudo >/dev/null || fail "This needs sudo."
+    [ "$(id -u)" = 0 ] || command -v sudo >/dev/null || command -v doas >/dev/null || fail "This needs sudo or doas."
     old=
     if [ -e /usr/local/bin/jarvis ]; then
         [ -e "$lib/jarvis-helper" ] || fail "/usr/local/bin/jarvis belongs to another program. Nothing was changed."
@@ -95,6 +100,11 @@ main() {
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     if [ "${1:-}" = --build ]; then build; else download; fi
+    if [ -n "${musl:-}" ] && ! "$from/jarvis" --version >/dev/null 2>&1; then
+        fail "Nothing was installed, because Jarvis needs a few libraries first. To get them:
+
+    doas apk add libgcc libx11 fontconfig"
+    fi
     if ! out=$("$from/jarvis" --version 2>&1); then
         case $out in
         *"shared libraries"*) fail "Nothing was installed, because this system lacks a library Jarvis needs:
