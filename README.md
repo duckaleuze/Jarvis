@@ -27,7 +27,8 @@ the process list open, default settings, a window of the same size and helper pr
 Memory is PSS; CPU is the share of the whole processor. Jarvis was installed normally; as an AppImage
 it uses 28 MB, because another process keeps the AppImage open.
 
-\* Not measured on the same PC, so only a rough guide: memory from
+\* **Only Windows 11 Task Manager was measured on different PCs. Everything else was measured on
+the same PC.** The Windows numbers come from other people's tests, so they are only a rough guide: memory from
 [Windows Latest](https://www.windowslatest.com/2026/12/28/i-tested-a-free-rust-rebuild-of-windows-11s-shell-and-it-ran-up-to-10x-faster-than-microsofts-from-task-manager-to-file-explorer-and-the-taskbar/),
 CPU from the middle of the 0.4% to 0.8% in
 [this benchmark](https://praveentechworld.com/blog/tmog-vs-process-explorer-vs-task-manager).
