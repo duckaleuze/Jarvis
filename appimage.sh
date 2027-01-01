@@ -1,5 +1,6 @@
 #!/bin/sh
-# Build dist/Jarvis-VERSION-ARCH.AppImage and its SHA-256 file. ARCH is this
+# Build dist/Jarvis-VERSION-ARCH.AppImage, a .tar.gz with just the programs, and
+# their SHA-256 files. ARCH is this
 # computer's, or set ARCH=aarch64 to build for 64-bit ARM elsewhere; that needs
 # a cross compiler, set up through the usual CARGO_TARGET_... variables.
 # Needs what building needs, plus a C compiler and appimagetool (set
@@ -41,8 +42,18 @@ while read -r name ver _; do
     done
 done
 
-mkdir -p dist
+# The plain programs. Without "linux" in the name, so that stores that look for
+# a Linux download keep taking the AppImage.
+name="Jarvis-$version-$arch"
+rm -rf "${target:?}/$name"
+mkdir -p "$target/$name" dist
+cp "$dir/usr/bin/jarvis" "$dir/usr/bin/jarvis-helper" LICENSE "$target/$name/"
+cp -r "$dir/usr/share/doc/jarvis/libraries" "$target/$name/licenses"
+tar -czf "dist/$name.tar.gz" --owner=0 --group=0 -C "$target" "$name"
+
 ARCH="$arch" "${APPIMAGETOOL:-appimagetool}" --no-appstream ${RUNTIME:+--runtime-file "$RUNTIME"} "$dir" "dist/$out"
 cd dist
-sha256sum "$out" > "$out.sha256"
-cat "$out.sha256"
+for f in "$out" "$name.tar.gz"; do
+    sha256sum "$f" > "$f.sha256"
+    cat "$f.sha256"
+done

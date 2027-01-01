@@ -63,7 +63,12 @@ jobs:
       - name: Build the AppImage
         run: APPIMAGETOOL=/tools/appimagetool RUNTIME=/tools/runtime ./appimage.sh
       - name: Read this machine
-        run: ./dist/Jarvis-*.AppImage --dump 1 | head -n 20
+        run: |
+          ./dist/Jarvis-*.AppImage --dump 1 | head -n 20
+          mkdir /tmp/plain
+          tar -xzf dist/Jarvis-*.tar.gz -C /tmp/plain --strip-components=1
+          ls -l /tmp/plain
+          /tmp/plain/jarvis --dump 1 | head -n 4
       - name: Click around at random
         run: |
           export XDG_CONFIG_HOME=/tmp/config XDG_RUNTIME_DIR=/tmp
@@ -92,7 +97,9 @@ jobs:
       - run: cd dist && sha256sum -c ./*.sha256
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/*.AppImage
+          subject-path: |
+            dist/*.AppImage
+            dist/*.tar.gz
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

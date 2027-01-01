@@ -1,0 +1,58 @@
+# Runs install.sh on several distributions, with the packages the README names.
+name: Install
+
+on:
+  push:
+    branches: [main]
+    paths: [install.sh, Cargo.toml, Cargo.lock, .github/workflows/install.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: ubuntu:24.04
+            packages: apt-get update && apt-get install -y git gcc pkg-config libdbus-1-dev rustup && rustup default stable
+            test: apt-get install -y sudo fontconfig
+          - image: debian:13
+            packages: apt-get update && apt-get install -y git gcc pkg-config libdbus-1-dev rustup && rustup default stable
+            test: apt-get install -y sudo fontconfig
+          - image: fedora:latest
+            packages: dnf install -y git gcc pkgconf dbus-devel cargo
+            test: dnf install -y sudo fontconfig
+          - image: archlinux:latest
+            packages: pacman -Syu --noconfirm --needed git base-devel rust dbus
+            test: pacman -S --noconfirm --needed sudo fontconfig
+          - image: opensuse/tumbleweed:latest
+            packages: zypper -n install git gcc pkg-config dbus-1-devel cargo
+            test: zypper -n install sudo fontconfig tar gzip findutils
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install, run and remove
+        env:
+          IMAGE: ${{ matrix.image }}
+          PACKAGES: ${{ matrix.packages }}
+          TEST: ${{ matrix.test }}
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -e PACKAGES -e TEST "$IMAGE" sh -euc '
+            sh -euc "$PACKAGES"
+            sh -euc "$TEST"
+            cp -r /src /build && cd /build && rm -rf target
+            cargo --version
+            ./install.sh
+            jarvis --version
+            jarvis --dump 1 | head -n 4
+            ls -l /usr/local/lib/jarvis/jarvis-helper /usr/share/polkit-1/actions/org.jarvis.helper.policy
+            ./install.sh --remove
+            ! command -v jarvis
+            test ! -e /usr/local/lib/jarvis'
