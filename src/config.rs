@@ -30,7 +30,7 @@ fn default(k: &str) -> &'static str {
         "cpu.percore" => "0",
         "net.bits" => "1",
         "history" => "60",
-        "graph.fill" | "graph.grid" | "heatmap" | "corners" | "group.type" | "confirm.system" => "1",
+        "graph.fill" | "graph.grid" | "heatmap" | "corners" | "group.type" | "confirm.system" | "admin.once" => "1",
         "graph.width" => "1",
         "side.graphs" | "show.cpu" | "show.memory" | "show.disk" | "show.net" | "show.gpu" => "1",
         "tabs" => "processes,performance,history,startup,users,details,services",

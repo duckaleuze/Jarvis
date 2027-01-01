@@ -2,11 +2,11 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
-  <action id="org.jarvis.helper">
+  <action id="org.jarvis.helper.read">
     <description>Read exact figures of system processes</description>
     <description xml:lang="es">Leer los datos exactos de los procesos del sistema</description>
-    <message>Jarvis needs administrator rights to read or control system processes</message>
-    <message xml:lang="es">Jarvis necesita permisos para leer o controlar procesos del sistema</message>
+    <message>Jarvis needs administrator rights to read system processes</message>
+    <message xml:lang="es">Jarvis necesita permisos para leer los procesos del sistema</message>
     <icon_name>jarvis</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>
@@ -14,5 +14,34 @@
       <allow_active>auth_admin_keep</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/jarvis/jarvis-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">read</annotate>
+  </action>
+  <action id="org.jarvis.helper.remember">
+    <description>Always read exact figures of system processes</description>
+    <description xml:lang="es">Leer siempre los datos exactos de los procesos del sistema</description>
+    <message>Jarvis needs administrator rights to read system processes. It will not ask again for this</message>
+    <message xml:lang="es">Jarvis necesita permisos para leer los procesos del sistema. No volverá a pedirlos para esto</message>
+    <icon_name>jarvis</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/jarvis/jarvis-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">remember</annotate>
+  </action>
+  <action id="org.jarvis.helper.control">
+    <description>End or change system processes</description>
+    <description xml:lang="es">Terminar o cambiar procesos del sistema</description>
+    <message>Jarvis needs administrator rights to end or change system processes</message>
+    <message xml:lang="es">Jarvis necesita permisos para terminar o cambiar procesos del sistema</message>
+    <icon_name>jarvis</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/jarvis/jarvis-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">control</annotate>
   </action>
 </policyconfig>

@@ -96,3 +96,43 @@ jobs:
             sh -s -- --remove < /src/install.sh
             ! command -v jarvis
             test ! -e /usr/local/lib/jarvis'
+
+  # What may be done without a password, with a real polkit and login session.
+  password:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Remember, read, refuse to control, forget
+        run: |
+          sudo apt-get update >/dev/null
+          sudo apt-get install -y gcc pkg-config libdbus-1-dev libx11-dev libx11-xcb-dev polkitd pkexec >/dev/null
+          ./install.sh --build
+          helper=/usr/local/lib/jarvis/jarvis-helper
+          session() { sudo systemd-run -q --pipe --wait -p PAMName=login -p User="$USER" "$@"; }
+          # "yes" if polkit would allow it without asking
+          allowed() { session sh -c "pkcheck --action-id org.jarvis.helper.$1 --process \$\$ >/dev/null 2>&1 && echo yes || echo no"; }
+          expect() { echo "$1: $2"; test "$2" = "$3"; }
+          pkaction --version
+          expect "read, before" "$(allowed read)" no
+          # Stands in for typing the password.
+          sudo env PKEXEC_UID="$(id -u)" $helper remember </dev/null
+          sudo sh -c 'cat /etc/polkit-1/rules.d/49-jarvis-*.rules'
+          sleep 2
+          expect "read, after" "$(allowed read)" yes
+          expect "control, after" "$(allowed control)" no
+          expect "remember, after" "$(allowed remember)" no
+          sleep 300 & victim=$!
+          start=$(cut -d' ' -f22 /proc/$victim/stat)
+          out=$(printf 'read 1\nkill %s %s 9\nnice %s %s 5\nforget\n' $victim $start $victim $start | session pkexec $helper read)
+          echo "$out"
+          echo "$out" | grep -q '^p 1 '
+          expect "kill, nice and forget" "$(echo "$out" | tail -n 3 | tr '\n' ' ')" "22 22 0 "
+          kill -0 $victim
+          sleep 2
+          expect "read, after forgetting" "$(allowed read)" no
+          ! session pkexec --disable-internal-agent $helper control </dev/null
+          ! session pkexec --disable-internal-agent $helper </dev/null
+          ./install.sh --remove

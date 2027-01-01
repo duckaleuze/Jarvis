@@ -99,6 +99,11 @@ pub struct Shared {
     pub helper_error: Mutex<String>,
     /// The helper can count network traffic.
     pub helper_net: AtomicBool,
+    /// The helper that reads may also control, because polkit asked for both.
+    pub helper_full: AtomicBool,
+    /// The one that ends and changes processes of others.
+    pub control: Mutex<Option<Helper>>,
+    pub control_state: AtomicU8,
     /// Milliseconds between samples, 0 = paused.
     pub interval: AtomicU32,
     /// The visible page needs per process details.
@@ -115,6 +120,9 @@ pub static SHARED: std::sync::LazyLock<Shared> = std::sync::LazyLock::new(|| Sha
     helper_state: AtomicU8::new(0),
     helper_error: Mutex::new(String::new()),
     helper_net: AtomicBool::new(false),
+    helper_full: AtomicBool::new(false),
+    control: Mutex::new(None),
+    control_state: AtomicU8::new(0),
     interval: AtomicU32::new(1000),
     detail: AtomicBool::new(true),
     kick: Mutex::new(false),
@@ -145,6 +153,8 @@ struct HelperData {
     net: HashMap<u64, (u64, u64)>,
 }
 
+const POLICY: &str = "/usr/share/polkit-1/actions/org.jarvis.helper.policy";
+
 impl Helper {
     fn path() -> Option<std::path::PathBuf> {
         // Prefer the installed copy, which only root can modify.
@@ -154,23 +164,65 @@ impl Helper {
             .find(|p: &std::path::PathBuf| p.exists())
     }
 
-    /// Ask for the administrator password and start the helper.
-    pub fn launch(done: fn()) {
-        if matches!(SHARED.helper_state.load(Relaxed), HELPER_ASKING | HELPER_ON) {
+    /// Whether polkit knows reading and controlling as separate permissions.
+    /// Only then can it remember one of them.
+    pub fn separate() -> bool {
+        let p = Self::path().unwrap_or_default();
+        p.starts_with("/usr")
+            && std::fs::read_to_string(POLICY).is_ok_and(|t| t.contains(".remember\"") && t.contains(&*p.to_string_lossy()))
+    }
+
+    /// Whether reading works without asking for a password.
+    fn remembered() -> bool {
+        Command::new("pkcheck")
+            .args(["--action-id", "org.jarvis.helper.read", "--process", &std::process::id().to_string()])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success())
+    }
+
+    /// Start the helper that reads, asking for the administrator password if
+    /// needed. With `once`, that password is the last one.
+    pub fn launch(once: bool, done: fn()) {
+        Self::launch_in(&SHARED.helper, &SHARED.helper_state, done, move || {
+            let mode = match Self::separate() {
+                false => "",
+                true if once && !Self::remembered() => "remember",
+                true => "read",
+            };
+            let h = Self::start(mode)?;
+            SHARED.helper_net.store(h.net, Relaxed);
+            SHARED.helper_full.store(mode.is_empty(), Relaxed);
+            Ok(h)
+        });
+    }
+
+    /// Start the helper that ends and changes processes.
+    pub fn launch_control(done: fn()) {
+        Self::launch_in(&SHARED.control, &SHARED.control_state, done, || Self::start("control"));
+    }
+
+    fn launch_in(
+        slot: &'static Mutex<Option<Helper>>,
+        state: &'static AtomicU8,
+        done: fn(),
+        start: impl FnOnce() -> Result<Helper, String> + Send + 'static,
+    ) {
+        if matches!(state.load(Relaxed), HELPER_ASKING | HELPER_ON) {
             return;
         }
-        SHARED.helper_state.store(HELPER_ASKING, Relaxed);
+        state.store(HELPER_ASKING, Relaxed);
         std::thread::spawn(move || {
-            let r = Self::start();
-            match r {
+            match start() {
                 Ok(h) => {
-                    SHARED.helper_net.store(h.net, Relaxed);
-                    *SHARED.helper.lock().unwrap() = Some(h);
-                    SHARED.helper_state.store(HELPER_ON, Relaxed);
+                    *slot.lock().unwrap() = Some(h);
+                    state.store(HELPER_ON, Relaxed);
                 }
                 Err(e) => {
                     *SHARED.helper_error.lock().unwrap() = e;
-                    SHARED.helper_state.store(HELPER_FAILED, Relaxed);
+                    state.store(HELPER_FAILED, Relaxed);
                 }
             }
             kick();
@@ -178,10 +230,45 @@ impl Helper {
         });
     }
 
-    fn start() -> Result<Self, String> {
+    /// Ask for the password again from now on. Needs none itself.
+    pub fn forget() {
+        std::thread::spawn(|| {
+            if Self::separate() && Self::remembered() {
+                if let Ok(mut h) = Self::start("read") {
+                    h.command("forget");
+                    h.close();
+                }
+            }
+        });
+    }
+
+    /// Whether processes of others can be ended and changed right now.
+    pub fn can_control() -> bool {
+        SHARED.control_state.load(Relaxed) == HELPER_ON
+            || SHARED.helper_state.load(Relaxed) == HELPER_ON && SHARED.helper_full.load(Relaxed)
+    }
+
+    /// Have a process ended or changed. Returns 0 or an errno value.
+    pub fn control(cmd: &str) -> i32 {
+        if SHARED.control_state.load(Relaxed) == HELPER_ON {
+            let mut g = SHARED.control.lock().unwrap();
+            let r = g.as_mut().map_or(libc::EPERM, |h| h.command(cmd));
+            if r == libc::EPIPE {
+                *g = None;
+                SHARED.control_state.store(HELPER_OFF, Relaxed);
+            }
+            r
+        } else if Self::can_control() {
+            SHARED.helper.lock().unwrap().as_mut().map_or(libc::EPERM, |h| h.command(cmd))
+        } else {
+            libc::EPERM
+        }
+    }
+
+    fn start(mode: &str) -> Result<Self, String> {
         let p = Self::path().ok_or("jarvis-helper was not found next to the program.")?;
         let copy = Self::outside_fuse(&p)?;
-        let r = Self::start_at(copy.as_deref().unwrap_or(&p));
+        let r = Self::start_at(copy.as_deref().unwrap_or(&p), mode);
         // It is loaded by now.
         if let Some(c) = copy {
             let _ = std::fs::remove_file(c);
@@ -211,9 +298,10 @@ impl Helper {
         Ok(Some(to))
     }
 
-    fn start_at(p: &std::path::Path) -> Result<Self, String> {
+    fn start_at(p: &std::path::Path, mode: &str) -> Result<Self, String> {
         let mut child = Command::new("pkexec")
             .arg(p)
+            .args((!mode.is_empty()).then_some(mode))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -274,12 +362,23 @@ impl Helper {
         l.trim().parse().unwrap_or(libc::EIO)
     }
 
+    fn close(mut self) {
+        drop(self.tx);
+        let _ = self.child.wait();
+    }
+
     pub fn stop() {
-        if let Some(mut h) = SHARED.helper.lock().unwrap().take() {
-            drop(h.tx);
-            let _ = h.child.wait();
+        if let Some(h) = SHARED.helper.lock().unwrap().take() {
+            h.close();
         }
         SHARED.helper_state.store(HELPER_OFF, Relaxed);
+    }
+
+    pub fn stop_control() {
+        if let Some(h) = SHARED.control.lock().unwrap().take() {
+            h.close();
+        }
+        SHARED.control_state.store(HELPER_OFF, Relaxed);
     }
 }
 
@@ -320,7 +419,7 @@ struct Sampler {
     buf: Vec<u8>,
 }
 
-fn user_name(uid: u32) -> Arc<str> {
+pub fn user_name(uid: u32) -> Arc<str> {
     unsafe {
         let mut pw: libc::passwd = std::mem::zeroed();
         let mut b = vec![0i8 as libc::c_char; 4096];

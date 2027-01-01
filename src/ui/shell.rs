@@ -335,7 +335,7 @@ pub fn run(core: Core) {
     watch_signals();
     engine::start(core::wake);
     if core.on("admin.auto") {
-        Helper::launch(core::wake);
+        Helper::launch(core.on("admin.once"), core::wake);
     }
     let (ctx, app, raster) = prepare(core);
     let mut s = Shell {
@@ -354,6 +354,7 @@ pub fn run(core: Core) {
         eprintln!("jarvis: {e}");
     }
     Helper::stop();
+    Helper::stop_control();
     desktop::cleanup();
     // Skip destructors: other threads may still be running.
     unsafe { libc::_exit(0) }

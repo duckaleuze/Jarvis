@@ -22,6 +22,7 @@ use self::core::{detail, helper_state, messages, Act, Core, Msg, Op};
 use dialogs::Dialog;
 use egui::containers::menu::SubMenu;
 use egui::{pos2, vec2, Align, Align2, Context, Id, Key, LayerId, Layout, Modifiers, Order, Popup, PopupCloseBehavior, Pos2, Rect, Sense, Ui, UiBuilder, Vec2};
+use std::sync::atomic::Ordering::Relaxed;
 use jarvis_core::engine::{self, Helper, HELPER_ASKING, HELPER_FAILED, HELPER_ON, SHARED};
 use jarvis_core::view::*;
 use widgets::{act, item, key, row, separator, Item};
@@ -273,22 +274,24 @@ impl App {
     }
 
     fn tick(&mut self) -> bool {
-        match helper_state() {
-            HELPER_ON => {
-                if let Some(a) = self.pending.take() {
-                    let e = self.core.perform(&a);
-                    if e != 0 {
-                        self.message(format!("{} failed: {}", a.label, core::error_text(e)));
-                    }
+        if helper_state() == HELPER_FAILED {
+            Helper::stop();
+            let e = SHARED.helper_error.lock().unwrap().clone();
+            self.message(e);
+        }
+        if SHARED.control_state.load(Relaxed) == HELPER_FAILED {
+            self.pending = None;
+            Helper::stop_control();
+            let e = SHARED.helper_error.lock().unwrap().clone();
+            self.message(e);
+        }
+        if Helper::can_control() {
+            if let Some(a) = self.pending.take() {
+                let e = self.core.perform(&a);
+                if e != 0 {
+                    self.message(format!("{} failed: {}", a.label, core::error_text(e)));
                 }
             }
-            HELPER_FAILED => {
-                self.pending = None;
-                Helper::stop();
-                let e = SHARED.helper_error.lock().unwrap().clone();
-                self.message(e);
-            }
-            _ => {}
         }
         if desktop::kde_changed() {
             self.refresh_style();
@@ -313,7 +316,7 @@ impl App {
         if e == 0 {
             return;
         }
-        if (e == libc::EPERM || e == libc::EACCES) && helper_state() != HELPER_ON {
+        if (e == libc::EPERM || e == libc::EACCES) && !Helper::can_control() {
             let text = format!("{} needs administrator rights. Continue?", a.label);
             return self.dialogs.push(Dialog::ask(text, dialogs::Yes::Admin(a), false));
         }
@@ -324,12 +327,15 @@ impl App {
         if cfg!(feature = "shots") {
             return eprintln!("not done: administrator helper");
         }
-        Helper::launch(core::wake);
+        Helper::launch(self.core.on("admin.once"), core::wake);
     }
 
     fn need_admin(&mut self, a: Act) {
+        if cfg!(feature = "shots") {
+            return eprintln!("not done: administrator helper");
+        }
         self.pending = Some(a);
-        self.launch_helper();
+        Helper::launch_control(core::wake);
         core::wake();
     }
 
@@ -867,7 +873,7 @@ impl App {
 
     fn columns_menu(&mut self, ui: &mut Ui, th: &theme::Theme, t: usize) {
         // Not through the helper itself, which may be busy reading.
-        let net = helper_state() == HELPER_ON && SHARED.helper_net.load(std::sync::atomic::Ordering::Relaxed);
+        let net = helper_state() == HELPER_ON && SHARED.helper_net.load(Relaxed);
         for (k, &c) in self.core.view.avail(t).iter().enumerate() {
             let mut s = def(c).title.to_string();
             if matches!(c, Col::Net | Col::HNet) && !net {

@@ -30,6 +30,8 @@ remove() {
         if [ -e "$f" ]; then root rm -f "$f" </dev/null; fi
     done
     if [ -d "$lib" ]; then root rmdir "$lib"; fi
+    # Permissions to read without a password. Only root can list this folder.
+    root sh -c 'rm -f /etc/polkit-1/rules.d/49-jarvis*.rules' </dev/null
     echo "Removed. Your settings are still in ~/.config/jarvis"
 }
 

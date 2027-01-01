@@ -1,6 +1,6 @@
 //! Things done to processes. Each returns 0 or an errno value.
 
-use crate::engine::{Proc, SHARED};
+use crate::engine::{Helper, Proc};
 use crate::procfs;
 use std::process::{Command, Stdio};
 
@@ -11,10 +11,7 @@ fn denied(e: i32) -> bool {
 /// Try as the user first; if refused, use the helper when it is running.
 fn attempt(direct: i32, cmd: impl Fn() -> String) -> i32 {
     if denied(direct) {
-        if let Some(h) = SHARED.helper.lock().unwrap().as_mut() {
-            return h.command(&cmd());
-        }
-        return libc::EPERM;
+        return Helper::control(&cmd());
     }
     direct
 }

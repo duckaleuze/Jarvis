@@ -138,10 +138,15 @@ fn general(a: &mut App, ui: &mut Ui, th: &Theme) -> bool {
     for (text, key, tip) in [
         ("Ask before ending system processes", "confirm.system", ""),
         ("Ask before ending any process", "confirm.all", ""),
-        ("Turn on administrator readings at startup", "admin.auto", "Asks for the administrator password every time the program opens."),
+        ("Turn on administrator readings at startup", "admin.auto", ""),
+        ("Ask for the password only once for administrator readings", "admin.once", "Ending or changing a system process still asks.\nOnly for the installed version: an AppImage asks every time."),
     ] {
         ui.label("");
-        ch |= check(a, ui, text, key, tip);
+        let hit = check(a, ui, text, key, tip);
+        if hit && key == "admin.once" && !a.core.on(key) && !cfg!(feature = "shots") {
+            jarvis_core::engine::Helper::forget();
+        }
+        ch |= hit;
         ui.end_row();
     }
     ch
