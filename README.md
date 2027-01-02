@@ -1,3 +1,5 @@
+<img src="assets/icon-papirus.svg" alt="" width="112">
+
 # Jarvis
 
 [![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/jarvis/)
